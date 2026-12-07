@@ -9,6 +9,7 @@ Minimal reproduction for [renovatebot/renovate#47832](https://github.com/renovat
   - `braces` 3.0.2 (via `chokidar`, which allows `~3.0.2`) — [GHSA-grv7-fg5c-xmjg](https://github.com/advisories/GHSA-grv7-fg5c-xmjg), fixed in 3.0.3.
   - `semver`, locked three times: 7.5.1 (via `node-abi`), 6.3.0 (via `make-dir`) and 5.7.1 (via `normalize-package-data`) — [GHSA-c2qf-rxjj-qqgw](https://github.com/advisories/GHSA-c2qf-rxjj-qqgw), fixed in 7.5.2, 6.3.1 and 5.7.2.
 - Every fix is within the range its parent declares, so each can be remediated by changing `package-lock.json` alone.
+- `service/` is a separate project, with its own lock file, which **declares** `semver` (`^7.5.0`, locked at 7.5.1). It shows that the vulnerability rule for a declared version does not leak onto the lock file only copies of the same package — see [below](#declared-and-lock-file-only-copies-of-the-same-package).
 
 Without the PR, Renovate's npm manager only extracts declared dependencies, so neither advisory is acted on.
 
@@ -33,7 +34,7 @@ LOG_LEVEL=debug node lib/renovate.ts --platform=github --token="$GITHUB_TOKEN" k
 Running the PR branch (`428afb5`) against this repo produced two security PRs, each changing `package-lock.json` only:
 
 - **[#1 — Update dependency braces to v3.0.3 [SECURITY]](https://github.com/khvn26/renovate-npm-transitive-osv-repro/pull/1)** — `braces` 3.0.2 → 3.0.3.
-- **[#2 — Update dependency semver to v7.5.2 [SECURITY]](https://github.com/khvn26/renovate-npm-transitive-osv-repro/pull/2)** — one row per locked version, each with its own fix: 5.7.1 → 5.7.2, 6.3.0 → 6.3.1, 7.5.1 → 7.5.2.
+- **[#2 — Update dependency semver to v7.5.2 [SECURITY]](https://github.com/khvn26/renovate-npm-transitive-osv-repro/pull/2)** — one row per locked version, each with its own fix: 5.7.1 → 5.7.2, 6.3.0 → 6.3.1, 7.5.1 → 7.5.2. That build included the fix now proposed separately in [renovatebot/renovate#48653](https://github.com/renovatebot/renovate/pull/48653); without it, every row proposes 7.5.2.
 
 ```
 DEBUG: Vulnerability GHSA-c2qf-rxjj-qqgw affects semver 5.7.1
@@ -53,4 +54,21 @@ DEBUG: Executing command npm update --package-lock-only --no-audit --ignore-scri
 
 On each branch, `npm ci` and `npm ls --all` succeed, and `npm audit` no longer reports the remediated package.
 
-The Dependency Dashboard lists the transitive deps as `Updates: undefined`, which is fixed separately in [renovatebot/renovate#47833](https://github.com/renovatebot/renovate/pull/47833).
+The Dependency Dashboard listed the transitive deps as `Updates: undefined`, which [renovatebot/renovate#47833](https://github.com/renovatebot/renovate/pull/47833) fixed.
+
+## Declared and lock file only copies of the same package
+
+Renovate creates one vulnerability rule per affected version, in the order the dependencies are extracted, and when several rules match a dependency, the last one wins. `service/package.json` is extracted after the root `package.json`, so the rule for its declared `semver` 7.5.1 is created after the rules for the lock file only copies in the root lock file.
+
+Proposed `semver` updates, from a `--platform=local --dry-run=lookup` run of #47832 with and without [renovatebot/renovate#48653](https://github.com/renovatebot/renovate/pull/48653):
+
+| `semver` | #47832 | + #48653 `eff8cf6` | + #48653 `933166d` |
+|---|---|---|---|
+| root, lock file only, 5.7.1 | 7.5.2 | 7.5.2 | 5.7.2 |
+| root, lock file only, 6.3.0 | 7.5.2 | 7.5.2 | 6.3.1 |
+| root, lock file only, 7.5.1 | 7.5.2 | 7.5.2 | 7.5.2 |
+| `service/`, declared `^7.5.0`, 7.5.1 | 7.5.2 | 7.5.2 | 7.5.2 |
+
+- **#47832 alone:** every rule matches every lock file only copy, so they all take the fix of the last rule, 7.5.2.
+- **+ `eff8cf6`:** the rules for lock file only copies match their own version only, but the rule for the declared 7.5.1 still matches every lock file only copy, and is applied last.
+- **+ `933166d`:** every rule matches its own version only, so each copy takes its own fix.

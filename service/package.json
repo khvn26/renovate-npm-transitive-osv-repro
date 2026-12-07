@@ -1,0 +1,8 @@
+{
+  "name": "service",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "semver": "^7.5.0"
+  }
+}
