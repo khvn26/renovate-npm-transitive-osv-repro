@@ -31,10 +31,12 @@ LOG_LEVEL=debug node lib/renovate.ts --platform=github --token="$GITHUB_TOKEN" k
 
 ## Result
 
-Running the PR branch (`428afb5`) against this repo produced two security PRs, each changing `package-lock.json` only:
+Running the PR branch against this repo produces two security PRs, which change lock files only:
 
 - **[#1 — Update dependency braces to v3.0.3 [SECURITY]](https://github.com/khvn26/renovate-npm-transitive-osv-repro/pull/1)** — `braces` 3.0.2 → 3.0.3.
-- **[#2 — Update dependency semver to v7.5.2 [SECURITY]](https://github.com/khvn26/renovate-npm-transitive-osv-repro/pull/2)** — one row per locked version, each with its own fix: 5.7.1 → 5.7.2, 6.3.0 → 6.3.1, 7.5.1 → 7.5.2. That build included the fix now proposed separately in [renovatebot/renovate#48653](https://github.com/renovatebot/renovate/pull/48653); without it, every row proposes 7.5.2.
+- **[#2 — Update dependency semver [SECURITY]](https://github.com/khvn26/renovate-npm-transitive-osv-repro/pull/2)** — one row per locked version, each with its own fix: 5.7.1 → 5.7.2, 6.3.0 → 6.3.1, 7.5.1 → 7.5.2. It also updates the declared `semver` in `service/package-lock.json`, 7.5.1 → 7.5.2, as Renovate groups updates of a package into one branch.
+
+The PRs were last updated by #47832 (`61cd3e3`) with [renovatebot/renovate#48653](https://github.com/renovatebot/renovate/pull/48653) (`933166d`) applied. Without #48653, every `semver` row proposes 7.5.2.
 
 ```
 DEBUG: Vulnerability GHSA-c2qf-rxjj-qqgw affects semver 5.7.1
